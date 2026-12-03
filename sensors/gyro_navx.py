@@ -1,6 +1,6 @@
 from wpimath import units, Pose2d
 from commands2 import Command, cmd
-from navx import Navx
+from navx import Navx, NavxMessage
 from .. import logger, telemetry, utils
 
 class Gyro():
@@ -10,8 +10,9 @@ class Gyro():
     self._telemetryName = "Robot/Sensors/Gyro"
 
     self._gyro = Navx.usb()
+    self._gyro.enableMessages(NavxMessage.ALL)
 
-    self._angleAdjustment: units.degrees = 0
+    self._yawOffset: units.degrees = 0
 
     utils.addRobotPeriodic(self._periodic)
 
@@ -19,16 +20,19 @@ class Gyro():
     self._updateTelemetry()
   
   def getHeading(self) -> units.degrees:
-    return -utils.wrapAngle(self._gyro.getAngle() or 0 + self._angleAdjustment)
+    return self._gyro.getYaw() or 0 + self._yawOffset
   
   def getPitch(self) -> units.degrees:
     return self._gyro.getPitch() or 0
   
   def getRoll(self) -> units.degrees:
     return self._gyro.getRoll() or 0
-  
+
+  def getAngularVelocity(self) -> units.degrees_per_second:
+    return units.radians_to_degrees(self._gyro.getAngularVelocity().__getattribute__("z") or 0)
+
   def _reset(self, heading: units.degrees = 0) -> None:
-    self._angleAdjustment = -heading if heading != 0 else 0
+    self._yawOffset = -heading if heading != 0 else 0
     self._gyro.resetYaw()
 
   def resetRobotToField(self, robotPose: Pose2d) -> None:
@@ -45,3 +49,4 @@ class Gyro():
     telemetry.log(f'{self._telemetryName}/Heading', self.getHeading())
     telemetry.log(f'{self._telemetryName}/Pitch', self.getPitch())
     telemetry.log(f'{self._telemetryName}/Roll', self.getRoll())
+    telemetry.log(f'{self._telemetryName}/AngularVelocity', self.getAngularVelocity())
