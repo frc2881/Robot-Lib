@@ -9,7 +9,7 @@ class Gyro():
     ) -> None:
     self._telemetryName = "Robot/Sensors/Gyro"
 
-    self._gyro = Navx.usb()
+    self._gyro = Navx.usb(200)
     self._gyro.enableMessages(NavxMessage.ALL)
 
     self._yawOffset: units.degrees = 0

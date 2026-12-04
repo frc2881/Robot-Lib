@@ -42,7 +42,7 @@ def isCompetitionMode() -> bool:
   return wpilib.RobotState.is_fms_attached()
 
 def getAlliance() -> Alliance:
-  return Alliance.RED if wpilib.MatchState.get_alliance() == 0 else Alliance.BLUE
+  return Alliance.RED if wpilib.MatchState.get_alliance() == wpilib.Alliance.RED else Alliance.BLUE
 
 def getValueForAlliance(blueValue: T, redValue: T) -> T:
   return blueValue if getAlliance() == Alliance.BLUE else redValue
