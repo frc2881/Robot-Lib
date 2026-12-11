@@ -304,12 +304,8 @@ class ObjectSensorConfig:
   transform: Transform3d
   stream: str
   objectHeight: units.meters
+  validResultTimeout: units.seconds
   telemetryName: str
-
-@dataclass(frozen=True, slots=True)
-class Objects:
-  transform: Transform2d
-  count: int
 
 @dataclass(frozen=True, slots=True)
 class PoseAlignmentConstants:

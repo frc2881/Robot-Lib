@@ -1,7 +1,6 @@
 from typing import Optional
 from photonlibpy.photonCamera import PhotonCamera
 from photonlibpy.photonPoseEstimator import PhotonPoseEstimator
-from photonlibpy.estimatedRobotPose import EstimatedRobotPose
 from .. import logger, telemetry, utils
 from ..classes import PoseSensorConfig, PoseSensorResult, PoseSensorResultType
 
@@ -20,23 +19,12 @@ class PoseSensor:
     )
     self._photonCamera.getAllUnreadResults()
 
-    telemetry.log(f'{self._config.telemetryName}/{self._config.cameraName}/Stream', config.stream)
+    telemetry.log(f'{config.telemetryName}/{config.cameraName}/Stream', config.stream)
 
     utils.addRobotPeriodic(self._periodic)
 
   def _periodic(self) -> None:
     self._updateTelemetry()
-
-  def getEstimatedRobotPose(self) -> Optional[EstimatedRobotPose]:
-    estimatedRobotPose: Optional[EstimatedRobotPose] = None
-    if self._photonCamera.isConnected():
-      photonPipelineResults = self._photonCamera.getAllUnreadResults()
-      if len(photonPipelineResults) > 0:
-        photonPipelineResult = photonPipelineResults[-1]
-        estimatedRobotPose = self._photonPoseEstimator.estimateCoprocMultiTagPose(photonPipelineResult)
-        if estimatedRobotPose is None:
-          estimatedRobotPose = self._photonPoseEstimator.estimateLowestAmbiguityPose(photonPipelineResult)
-    return estimatedRobotPose
   
   def getLatestResult(self) -> Optional[PoseSensorResult]:
     poseSensorResult: Optional[PoseSensorResult] = None
