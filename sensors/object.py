@@ -3,6 +3,7 @@ import math
 from wpimath import units
 from wpimath.filter import Debouncer
 from wpimath.geometry import Translation2d, Rotation2d
+from photonlibpy.targeting import TargetCorner
 from photonlibpy.photonCamera import PhotonCamera
 from .. import logger, telemetry, utils
 from ..classes import ObjectSensorConfig
@@ -18,8 +19,7 @@ class ObjectSensor:
     self._photonCamera.setDriverMode(False)
 
     self._cameraTranslation = self._config.transform.translation().toTranslation2d()
-    self._cameraPitch = self._config.transform.rotation().Y()
-    self._targetHeightDelta = self._config.objectHeight - self._config.transform.translation().Z()
+    self._boundingBoxFactor = config.objectHeight * (config.imageWidth / (2 * math.tan(units.degreesToRadians(config.horizontalFOV / 2))))
 
     self._objectTranslation: Optional[Translation2d] = None    
     self._hasTarget = False
@@ -43,10 +43,10 @@ class ObjectSensor:
         photonPipelineResult = photonPipelineResults[-1]
         if photonPipelineResult.hasTargets():
           targets = photonPipelineResult.getTargets()
-          self._objectTranslation = Translation2d(
-            self._targetHeightDelta / math.tan(self._cameraPitch + units.degreesToRadians(targets[0].getPitch())),
-            Rotation2d.fromDegrees(-targets[0].getYaw())
-          )
+          detectedCorners = targets[0].getDetectedCorners()
+          boundingBoxHeight = max(tc.y for tc in detectedCorners) - min(tc.y for tc in detectedCorners) if len(detectedCorners) > 0 else 0
+          distance = self._boundingBoxFactor / boundingBoxHeight
+          self._objectTranslation = Translation2d(distance, Rotation2d.fromDegrees(targets[0].getYaw()))
           hasValidObjectSensorResult = True
     self._hasValidObjectSensorResult = self._validObjectSensorResultDebouncer.calculate(hasValidObjectSensorResult)
     if not self._hasValidObjectSensorResult:

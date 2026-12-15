@@ -302,6 +302,8 @@ class PoseSensorResult:
 class ObjectSensorConfig:
   cameraName: str
   transform: Transform3d
+  horizontalFOV: units.degrees
+  imageWidth: float
   stream: str
   objectHeight: units.meters
   validResultTimeout: units.seconds
