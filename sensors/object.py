@@ -43,11 +43,12 @@ class ObjectSensor:
         photonPipelineResult = photonPipelineResults[-1]
         if photonPipelineResult.hasTargets():
           targets = photonPipelineResult.getTargets()
-          detectedCorners = targets[0].getDetectedCorners()
-          boundingBoxHeight = max(tc.y for tc in detectedCorners) - min(tc.y for tc in detectedCorners) if len(detectedCorners) > 0 else 0
-          distance = self._boundingBoxFactor / boundingBoxHeight
-          self._objectTranslation = Translation2d(distance, Rotation2d.fromDegrees(targets[0].getYaw()))
-          hasValidObjectSensorResult = True
+          detectedCorners = targets[0].getMinAreaRectCorners()
+          boundingBoxHeight = (max(tc.y for tc in detectedCorners) - min(tc.y for tc in detectedCorners)) if len(detectedCorners) > 0 else 0
+          if boundingBoxHeight != 0:
+            distance = self._boundingBoxFactor / boundingBoxHeight
+            self._objectTranslation = Translation2d(distance, Rotation2d.fromDegrees(-targets[0].getYaw()))
+            hasValidObjectSensorResult = True
     self._hasValidObjectSensorResult = self._validObjectSensorResultDebouncer.calculate(hasValidObjectSensorResult)
     if not self._hasValidObjectSensorResult:
       self._objectTranslation = None
