@@ -1,10 +1,9 @@
 from typing import Optional
 import math
-from wpilib import Timer
-from wpimath import units, Translation2d, Rotation2d, Transform2d
-from photonlibpy.photon_camera import PhotonCamera
+from wpimath import units, Translation2d, Rotation2d, Debouncer
+from photonlibpy import PhotonCamera
 from .. import logger, telemetry, utils
-from ..classes import ObjectSensorConfig, Objects
+from ..classes import ObjectSensorConfig
 
 class ObjectSensor:
   def __init__(
@@ -17,39 +16,40 @@ class ObjectSensor:
     self._photonCamera.setDriverMode(False)
 
     self._cameraTranslation = self._config.transform.translation().to_translation2d()
-    self._cameraRotation = self._config.transform.rotation().to_rotation2d()
-    self._cameraPitch = self._config.transform.rotation().y
-    self._cameraHeight = self._config.transform.translation().z
-    self._targetHeightDelta = self._cameraHeight - (self._config.objectHeight / 2)
-    
-    self._hasTarget = False
-    self._pipelineResultBufferTimer = Timer()
+    self._boundingBoxFactor = config.objectHeight * (config.imageWidth / (2 * math.tan(units.degrees_to_radians(config.horizontalFOV / 2))))
 
-    telemetry.log(f'{self._config.telemetryName}/{self._config.cameraName}/Stream', config.stream)
+    self._objectTranslation: Optional[Translation2d] = None    
+    self._hasTarget = False
+
+    self._hasValidObjectSensorResult: bool = False
+    self._validObjectSensorResultDebouncer = Debouncer(config.validResultTimeout, Debouncer.DebounceType.FALLING)
+
+    telemetry.log(f'{config.telemetryName}/{config.cameraName}/Stream', config.stream)
 
     utils.addRobotPeriodic(self._periodic)
 
   def _periodic(self) -> None:
+    self._updateObjectTranslation()
     self._updateTelemetry()
 
-  def getObjects(self) -> Optional[Objects]:
-    objects: Optional[Objects] = None
+  def _updateObjectTranslation(self) -> None:
+    hasValidObjectSensorResult = False
     if self._photonCamera.isConnected():
       photonPipelineResults = self._photonCamera.getAllUnreadResults()
       if len(photonPipelineResults) > 0:
         photonPipelineResult = photonPipelineResults[-1]
         if photonPipelineResult.hasTargets():
-          self._hasTarget = True
           targets = photonPipelineResult.getTargets()
-          distance = self._targetHeightDelta / math.tan(self._cameraPitch - units.degrees_to_radians(targets[0].getPitch()))
-          rotation = Rotation2d().from_degrees(targets[0].getYaw())
-          translation = Translation2d(rotation.cos() * distance, rotation.sin() * distance)
-          objects = Objects(Transform2d(translation - self._cameraTranslation, rotation - self._cameraRotation), len(targets))
-          self._pipelineResultBufferTimer.restart()
-        else:
-          if self._hasTarget and self._pipelineResultBufferTimer.has_elapsed(0.1):
-            self._hasTarget = False
-    return objects
+          corners = targets[0].getMinAreaRectCorners()
+          if len(corners) > 0:
+            boundingBoxHeight = (max(c.y for c in corners) - min(c.y for c in corners))
+            if boundingBoxHeight > 0:
+              distance = self._boundingBoxFactor / boundingBoxHeight
+              self._objectTranslation = Translation2d(distance, Rotation2d.from_degrees(-targets[0].getYaw()))
+              hasValidObjectSensorResult = True
+    self._hasValidObjectSensorResult = self._validObjectSensorResultDebouncer.calculate(hasValidObjectSensorResult)
+    if not self._hasValidObjectSensorResult:
+      self._objectTranslation = None
 
   def getCameraName(self) -> str:
       return self._photonCamera.getName()
@@ -58,8 +58,12 @@ class ObjectSensor:
     return self._photonCamera.isConnected()
   
   def hasTarget(self) -> bool:
-    return self._hasTarget
+    return self._hasValidObjectSensorResult
+
+  def getTranslation(self) -> Optional[Translation2d]:
+    return self._objectTranslation + self._cameraTranslation if self._objectTranslation is not None else None
 
   def _updateTelemetry(self) -> None:
     telemetry.log(f'{self._config.telemetryName}/{self._config.cameraName}/IsConnected', self.isConnected())
     telemetry.log(f'{self._config.telemetryName}/{self._config.cameraName}/HasTarget', self.hasTarget())
+    telemetry.log(f'{self._config.telemetryName}/{self._config.cameraName}/Translation', self.getTranslation() or Translation2d())

@@ -41,6 +41,6 @@ class DistanceSensor:
     self._isTriggered = False
 
   def _updateTelemetry(self) -> None:
-    telemetry.log(f'{self._config.telemetryName}/Value', self.getDistance())
     telemetry.log(f'{self._config.telemetryName}/HasTarget', self.hasTarget())
     telemetry.log(f'{self._config.telemetryName}/IsTriggered', self.isTriggered())
+    telemetry.log(f'{self._config.telemetryName}/Value', self.getDistance())
